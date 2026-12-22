@@ -24,21 +24,24 @@ concurrency:
 
 jobs:
   build-ipa:
-    name: Test, build unsigned IPA & publish release
+    name: Build unsigned IPA & publish release
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
 
     env:
       PROJECT: app/dime.xcodeproj
       SCHEME: dime
-      DERIVED_DATA_SIM: build-sim
       DERIVED_DATA_IOS: build-ios
+      DERIVED_DATA_SIM: build-sim
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Check localizations
         run: python3 tools/check_localizations.py
+
+      - name: Lint project.pbxproj
+        run: plutil -lint app/dime.xcodeproj/project.pbxproj
 
       - name: Select newest stable Xcode
         run: |
@@ -65,49 +68,10 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('app/dime.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: spm-${{ runner.os }}-
 
-      - name: Pick an iPhone simulator
-        run: |
-          UDID=$(xcrun simctl list devices available --json | python3 -c '
-          import json, re, sys
-          data = json.load(sys.stdin)["devices"]
-          def version(key):
-              m = re.search(r"\.iOS-(\d+)-(\d+)", key)
-              return (int(m.group(1)), int(m.group(2))) if m else None
-          ios = sorted((k for k in data if version(k)), key=version)
-          for runtime in reversed(ios):
-              phones = [d for d in data[runtime] if d["name"].startswith("iPhone")]
-              if phones:
-                  print(phones[0]["udid"]); break
-          ')
-          if [ -z "$UDID" ]; then echo "No iPhone simulator found"; exit 1; fi
-          xcrun simctl list devices | grep "$UDID"
-          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID" || true
-
-      - name: Run unit tests (dimeTests)
-        run: |
-          status=0
-          EXTRA_ARGS=()
-          if [ -n "${EXTRA_SWIFT_FLAGS:-}" ]; then
-            EXTRA_ARGS+=("OTHER_SWIFT_FLAGS=\$(inherited) ${EXTRA_SWIFT_FLAGS}")
-          fi
-          xcodebuild test \
-            -project "$PROJECT" \
-            -scheme "$SCHEME" \
-            -destination "id=$SIM_UDID" \
-            -derivedDataPath "$DERIVED_DATA_SIM" \
-            -clonedSourcePackagesDirPath .spm \
-            -only-testing:dimeTests \
-            CODE_SIGNING_ALLOWED=NO \
-            "${EXTRA_ARGS[@]}" \
-            > test.log 2>&1 || status=$?
-          grep -E "error:|Test Suite|Test Case.*(passed|failed)|\*\* TEST" test.log || true
-          if [ "$status" -ne 0 ]; then tail -120 test.log; fi
-          exit "$status"
-
       - name: Build unsigned Release iOS app
+        timeout-minutes: 25
         run: |
-          status=0
+          set -o pipefail
           EXTRA_ARGS=()
           if [ -n "${EXTRA_SWIFT_FLAGS:-}" ]; then
             EXTRA_ARGS+=("OTHER_SWIFT_FLAGS=\$(inherited) ${EXTRA_SWIFT_FLAGS}")
@@ -123,10 +87,13 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             "${EXTRA_ARGS[@]}" \
-            > build-ios.log 2>&1 || status=$?
-          grep -E "error:|warning:.*(error|missing)|\*\* BUILD" build-ios.log || true
-          if [ "$status" -ne 0 ]; then tail -120 build-ios.log; fi
-          exit "$status"
+            2>&1 | tee build-ios.log | grep --line-buffered -E "error:|warning:|Resolve Package|Fetching |Computing version|CompileSwift|SwiftCompile|Ld |CodeSign|\*\* BUILD" || true
+          BUILD_STATUS=${PIPESTATUS[0]}
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "=== TAIL build-ios.log ==="
+            tail -120 build-ios.log
+            exit "$BUILD_STATUS"
+          fi
 
       - name: Package unsigned IPAs (LiveContainer & Full)
         run: |
@@ -196,6 +163,97 @@ jobs:
         with:
           name: build-logs
           path: |
-            test.log
             build-ios.log
+          if-no-files-found: ignore
+
+  unit-tests:
+    name: Run unit tests (dimeTests)
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+
+    env:
+      PROJECT: app/dime.xcodeproj
+      SCHEME: dime
+      DERIVED_DATA_SIM: build-sim
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest stable Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1 || true)
+          if [ -z "$XCODE" ]; then
+            XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1 || true)
+          fi
+          if [ -z "$XCODE" ]; then echo "No Xcode found"; exit 1; fi
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          XCODE_MAJOR=$(xcodebuild -version | head -1 | sed -E 's/Xcode ([0-9]+).*/\1/')
+          if [ "$XCODE_MAJOR" -lt 27 ]; then
+            echo "EXTRA_SWIFT_FLAGS=-DDIME_NO_IOS27_SDK" >> "$GITHUB_ENV"
+          else
+            echo "EXTRA_SWIFT_FLAGS=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('app/dime.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Pick and boot iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          def version(key):
+              m = re.search(r"\.iOS-(\d+)-(\d+)", key)
+              return (int(m.group(1)), int(m.group(2))) if m else None
+          ios = sorted((k for k in data if version(k)), key=version)
+          for runtime in reversed(ios):
+              phones = [d for d in data[runtime] if d["name"].startswith("iPhone")]
+              if phones:
+                  print(phones[0]["udid"]); break
+          ')
+          if [ -z "$UDID" ]; then echo "No iPhone simulator found"; exit 1; fi
+          xcrun simctl list devices | grep "$UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Run unit tests (dimeTests)
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          EXTRA_ARGS=()
+          if [ -n "${EXTRA_SWIFT_FLAGS:-}" ]; then
+            EXTRA_ARGS+=("OTHER_SWIFT_FLAGS=\$(inherited) ${EXTRA_SWIFT_FLAGS}")
+          fi
+          xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath "$DERIVED_DATA_SIM" \
+            -clonedSourcePackagesDirPath .spm \
+            -only-testing:dimeTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            CODE_SIGNING_ALLOWED=NO \
+            "${EXTRA_ARGS[@]}" \
+            2>&1 | tee test.log | grep --line-buffered -E "error:|Test Suite|Test Case.*(passed|failed)|\*\* TEST|CompileSwift|SwiftCompile" || true
+          TEST_STATUS=${PIPESTATUS[0]}
+          if [ "$TEST_STATUS" -ne 0 ]; then
+            echo "=== TAIL test.log ==="
+            tail -120 test.log
+            exit "$TEST_STATUS"
+          fi
+
+      - name: Upload test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: test.log
           if-no-files-found: ignore
