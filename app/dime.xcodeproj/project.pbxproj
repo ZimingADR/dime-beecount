@@ -413,7 +413,7 @@
 /* Begin PBXFileReference section */
 		F5B542BDEAD3B0F3C01C76A7 /* MainModel 9.xcdatamodel */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = wrapper.xcdatamodel; path = "MainModel 9.xcdatamodel"; sourceTree = "<group>"; };
 		5734E01CF6F8BF93DF31D869 /* AttachmentStoragePaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStoragePaths.swift; sourceTree = "<group>"; };
-		AD6C44AC0DAD1D47EE2C1656 /* TransactionAttachment+Helpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionAttachment+Helpers.swift; sourceTree = "<group>"; };
+		AD6C44AC0DAD1D47EE2C1656 /* TransactionAttachment+Helpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TransactionAttachment+Helpers.swift"; sourceTree = "<group>"; };
 		EE40340C126D823BDED5721E /* AttachmentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStore.swift; sourceTree = "<group>"; };
 		9A2A49EA4834850C9EBD1CA6 /* AttachmentStripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStripView.swift; sourceTree = "<group>"; };
 		720AC789A1332F6D364B3DD9 /* AttachmentViewerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentViewerSheet.swift; sourceTree = "<group>"; };
