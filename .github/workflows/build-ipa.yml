@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build-ipa:
     name: Test, build unsigned IPA & publish release
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
@@ -42,10 +42,21 @@ jobs:
 
       - name: Select newest stable Xcode
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1 || true)
+          if [ -z "$XCODE" ]; then
+            XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1 || true)
+          fi
+          if [ -z "$XCODE" ]; then echo "No Xcode found"; exit 1; fi
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
+          XCODE_MAJOR=$(xcodebuild -version | head -1 | sed -E 's/Xcode ([0-9]+).*/\1/')
+          echo "Detected Xcode major version: $XCODE_MAJOR"
+          if [ "$XCODE_MAJOR" -lt 27 ]; then
+            echo "EXTRA_SWIFT_FLAGS=-DDIME_NO_IOS27_SDK" >> "$GITHUB_ENV"
+          else
+            echo "EXTRA_SWIFT_FLAGS=" >> "$GITHUB_ENV"
+          fi
 
       - name: Cache Swift packages
         uses: actions/cache@v4
@@ -76,6 +87,10 @@ jobs:
       - name: Run unit tests (dimeTests)
         run: |
           status=0
+          EXTRA_ARGS=()
+          if [ -n "${EXTRA_SWIFT_FLAGS:-}" ]; then
+            EXTRA_ARGS+=("OTHER_SWIFT_FLAGS=\$(inherited) ${EXTRA_SWIFT_FLAGS}")
+          fi
           xcodebuild test \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -84,6 +99,7 @@ jobs:
             -clonedSourcePackagesDirPath .spm \
             -only-testing:dimeTests \
             CODE_SIGNING_ALLOWED=NO \
+            "${EXTRA_ARGS[@]}" \
             > test.log 2>&1 || status=$?
           grep -E "error:|Test Suite|Test Case.*(passed|failed)|\*\* TEST" test.log || true
           if [ "$status" -ne 0 ]; then tail -120 test.log; fi
@@ -92,6 +108,10 @@ jobs:
       - name: Build unsigned Release iOS app
         run: |
           status=0
+          EXTRA_ARGS=()
+          if [ -n "${EXTRA_SWIFT_FLAGS:-}" ]; then
+            EXTRA_ARGS+=("OTHER_SWIFT_FLAGS=\$(inherited) ${EXTRA_SWIFT_FLAGS}")
+          fi
           xcodebuild build \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -102,6 +122,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            "${EXTRA_ARGS[@]}" \
             > build-ios.log 2>&1 || status=$?
           grep -E "error:|warning:.*(error|missing)|\*\* BUILD" build-ios.log || true
           if [ "$status" -ne 0 ]; then tail -120 build-ios.log; fi

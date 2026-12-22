@@ -162,6 +162,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var tabView: some View {
+        #if !DIME_NO_IOS27_SDK
         if #available(iOS 27.1, *) {
             TabView(selection: tabSelection) {
                 Tab("Log", image: "Log", value: "Log") { tabContent { logTab } }
@@ -185,6 +186,14 @@ struct HomeView: View {
                 legacyTab("Settings") { SettingsView() }
             }
         }
+        #else
+        TabView(selection: tabSelection) {
+            legacyTab("Log") { logTab }
+            legacyTab("Insights") { insightsTab }
+            legacyTab("Budget", title: "Plan") { budgetTab }
+            legacyTab("Settings") { SettingsView() }
+        }
+        #endif
     }
 
     private func updateTabBarTop(_ top: CGFloat) {
