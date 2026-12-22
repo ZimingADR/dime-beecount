@@ -1,4 +1,6 @@
-# Dime
+# Dime (Community Fork: `dime-beecount`)
+
+> **Notice:** This repository is a **GPL-3.0** fork of [rafsoh/dimeApp](https://github.com/rafsoh/dimeApp), preserving the original copyright and license. It adds **multi-image transaction attachments** and an optional, clean-room **HTTP API sync client** compatible with self-hosted **BeeCount-Cloud** instances (including accounts, categories, budgets, transactions, transfers, and ordered photo attachments). No BeeCount client or server source code is copied or bundled; server URLs and credentials are user-configured in **Settings → Self-Hosted Sync**.
 
 <p align="center">
   <img src="./docs/assets/hero.png" width="451" style="max-width: 100%; height: auto;" />

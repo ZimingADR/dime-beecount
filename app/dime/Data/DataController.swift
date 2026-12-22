@@ -586,9 +586,80 @@ class DataController: ObservableObject {
     static let shared = DataController()
 
     static let iCloudSyncEnabledKey = "iCloudSyncEnabled"
+    static let beeCountSyncEnabledKey = "beeCountSyncEnabled"
     static let lastBulkDeletionKey = "lastBulkDeletion"
     static let didEraseAllDataKey = "didEraseAllData"
     static let dataIsCurrentNotification = Notification.Name("DimeDataIsCurrentWithICloud")
+
+    /// Lightweight description of committed local changes handed to optional self-hosted sync.
+    /// Defined here without referencing sync/attachment types so app extensions still compile.
+    struct LocalSyncChangeItem: Equatable {
+        enum Kind: String {
+            case account
+            case category
+            case budget
+            case mainBudget
+            case transaction
+        }
+
+        enum Action: String {
+            case upsert
+            case delete
+        }
+
+        let kind: Kind
+        let action: Action
+        let syncId: String
+        let updatedAt: Date
+        let isTransfer: Bool
+    }
+
+    struct LocalSyncBatch: Equatable {
+        let items: [LocalSyncChangeItem]
+        let attachmentChangedTransactionSyncIds: [String]
+    }
+
+    /// Optional hook installed by the main app target when self-hosted sync is active.
+    static var onLocalSaveCommitted: ((LocalSyncBatch) -> Void)?
+
+    /// True while applying changes pulled from a self-hosted server to suppress echo pushes.
+    var isApplyingRemoteSync = false
+
+    /// Checks whether self-hosted sync is enabled in either the App Group defaults or standard defaults (LiveContainer fallback).
+    static var isBeeCountSyncEnabled: Bool {
+        if let groupDefaults = UserDefaults(suiteName: "group.com.rafaelsoh.dime"),
+           let value = groupDefaults.object(forKey: beeCountSyncEnabledKey) as? Bool {
+            return value
+        }
+        return UserDefaults.standard.bool(forKey: beeCountSyncEnabledKey)
+    }
+
+    /// Returns a writable SQLite store URL, falling back to Application Support when the App Group container is unavailable or read-only (e.g. LiveContainer).
+    static func resolvedStoreURL(groupID: String = "group.com.rafaelsoh.dime") -> URL? {
+        let fileManager = FileManager.default
+        if let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+            let probe = groupURL.appendingPathComponent(".dime_write_probe_\(UUID().uuidString)")
+            if (try? Data().write(to: probe, options: .atomic)) != nil {
+                try? fileManager.removeItem(at: probe)
+                return groupURL.appendingPathComponent("Main.sqlite")
+            }
+        }
+        if let supportURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            let folder = supportURL.appendingPathComponent("dime-beecount", isDirectory: true)
+            try? fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder.appendingPathComponent("Main.sqlite")
+        }
+        return nil
+    }
+
+    /// True when the process likely runs in a container without CloudKit entitlement (e.g. LiveContainer).
+    static var hasCloudKitEntitlement: Bool {
+        let env = ProcessInfo.processInfo.environment
+        if env["LC_HOME_PATH"] != nil || env["LIVECONTAINER_ENV"] != nil {
+            return false
+        }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.rafaelsoh.dime") != nil
+    }
     /// Records written by a widget or intent were merged into the app. Saves in this process post NSManagedObjectContextDidSave.
     static let extensionWritesMergedNotification = Notification.Name("DimeExtensionWritesMerged")
     /// A CloudKit import or setup removed at least half the transactions, and not by a bulk delete made here.
@@ -785,7 +856,7 @@ class DataController: ObservableObject {
         // right after that the store read as empty (DIME-IOS-E); CloudKit also clears a mirrored store's records
         // when the account goes away. So while iCloud last reported no usable account, the store opens on its own.
         // The preference is untouched, and the next launch after an account appears mirrors again.
-        let syncPreferred = !isAppExtension && !usesDemoData && Self.isICloudSyncPreferred
+        let syncPreferred = !isAppExtension && !usesDemoData && !Self.isBeeCountSyncEnabled && Self.hasCloudKitEntitlement && Self.isICloudSyncPreferred
         let accountUnavailable = syncPreferred && Self.lastKnownICloudAccountIsUnavailable
         isCloudKitSyncEnabled = syncPreferred && !accountUnavailable
         syncStatus = CloudSyncStatus(isEnabled: syncPreferred, isMirroring: isCloudKitSyncEnabled, containerIdentifier: Self.cloudKitContainerIdentifier)
@@ -806,8 +877,8 @@ class DataController: ObservableObject {
         if usesDemoData {
             // An in-memory SQLite store, so demo data never touches the user's real store.
             description.url = URL(fileURLWithPath: "/dev/null")
-        } else if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-            description.url = url.appendingPathComponent("Main.sqlite")
+        } else if let url = Self.resolvedStoreURL(groupID: groupID) {
+            description.url = url
         }
 
         container.persistentStoreDescriptions = [description]
@@ -1965,6 +2036,10 @@ class DataController: ObservableObject {
         let deletedTransactions = deletedCounts["Transaction"] ?? 0
         let deletedCategories = deletedCounts["Category"] ?? 0
 
+        let syncBatch = (!isAppExtension && !isApplyingRemoteSync && Self.onLocalSaveCommitted != nil && Self.isBeeCountSyncEnabled)
+            ? captureLocalSyncBatch(in: context)
+            : nil
+
         do {
             try MainThreadActivity.run("save", entity: nil, file: #fileID, function: #function) {
                 try context.save()
@@ -1993,6 +2068,10 @@ class DataController: ObservableObject {
 
             WidgetCenter.shared.reloadAllTimelines()
             syncStatus.noteLocalChange()
+
+            if let syncBatch, (!syncBatch.items.isEmpty || !syncBatch.attachmentChangedTransactionSyncIds.isEmpty) {
+                Self.onLocalSaveCommitted?(syncBatch)
+            }
 
             isSaveFailureAcknowledged = false
             if saveFailure != nil {
@@ -2045,6 +2124,106 @@ class DataController: ObservableObject {
     func acknowledgeSaveFailure() {
         isSaveFailureAcknowledged = true
         saveFailure = nil
+    }
+
+    private func captureLocalSyncBatch(in context: NSManagedObjectContext) -> LocalSyncBatch {
+        let now = Date.now
+        var items: [LocalSyncChangeItem] = []
+        var seen = Set<String>()
+        var attachmentChangedTxIds = Set<String>()
+
+        func ensureSyncId(_ object: NSManagedObject, fallbackUUID: UUID? = nil) -> String {
+            if let existing = object.value(forKey: "syncId") as? String, !existing.isEmpty {
+                return existing
+            }
+            let generated = (fallbackUUID ?? (object.value(forKey: "id") as? UUID) ?? UUID()).uuidString
+            object.setValue(generated, forKey: "syncId")
+            return generated
+        }
+
+        func appendItem(kind: LocalSyncChangeItem.Kind, action: LocalSyncChangeItem.Action, syncId: String, updatedAt: Date, isTransfer: Bool) {
+            let key = "\(kind.rawValue):\(syncId):\(action.rawValue)"
+            guard seen.insert(key).inserted else { return }
+            items.append(LocalSyncChangeItem(kind: kind, action: action, syncId: syncId, updatedAt: updatedAt, isTransfer: isTransfer))
+        }
+
+        let liveObjects = context.insertedObjects.union(context.updatedObjects)
+        for object in liveObjects {
+            guard !object.isDeleted, let entityName = object.entity.name else { continue }
+            switch entityName {
+            case "Account":
+                let sid = ensureSyncId(object)
+                object.setValue(now, forKey: "updatedAt")
+                appendItem(kind: .account, action: .upsert, syncId: sid, updatedAt: now, isTransfer: false)
+            case "Category":
+                let sid = ensureSyncId(object)
+                object.setValue(now, forKey: "updatedAt")
+                appendItem(kind: .category, action: .upsert, syncId: sid, updatedAt: now, isTransfer: false)
+            case "Budget":
+                let sid = ensureSyncId(object)
+                object.setValue(now, forKey: "updatedAt")
+                appendItem(kind: .budget, action: .upsert, syncId: sid, updatedAt: now, isTransfer: false)
+            case "MainBudget":
+                let sid = ensureSyncId(object)
+                object.setValue(now, forKey: "updatedAt")
+                appendItem(kind: .mainBudget, action: .upsert, syncId: sid, updatedAt: now, isTransfer: false)
+            case "Transaction":
+                let transferID = object.value(forKey: "transferID") as? UUID
+                let sid = transferID?.uuidString ?? ensureSyncId(object)
+                object.setValue(now, forKey: "updatedAt")
+                appendItem(kind: .transaction, action: .upsert, syncId: sid, updatedAt: now, isTransfer: transferID != nil)
+            case "TransactionAttachment":
+                if let tx = object.value(forKey: "transaction") as? NSManagedObject, !tx.isDeleted {
+                    let transferID = tx.value(forKey: "transferID") as? UUID
+                    let sid = transferID?.uuidString ?? ensureSyncId(tx)
+                    tx.setValue(now, forKey: "updatedAt")
+                    attachmentChangedTxIds.insert(sid)
+                    appendItem(kind: .transaction, action: .upsert, syncId: sid, updatedAt: now, isTransfer: transferID != nil)
+                }
+            default:
+                break
+            }
+        }
+
+        for object in context.deletedObjects {
+            guard let entityName = object.entity.name else { continue }
+            let committed = object.committedValues(forKeys: nil)
+            switch entityName {
+            case "Account":
+                if let sid = (committed["syncId"] as? String) ?? (committed["id"] as? UUID)?.uuidString, !sid.isEmpty {
+                    appendItem(kind: .account, action: .delete, syncId: sid, updatedAt: now, isTransfer: false)
+                }
+            case "Category":
+                if let sid = (committed["syncId"] as? String) ?? (committed["id"] as? UUID)?.uuidString, !sid.isEmpty {
+                    appendItem(kind: .category, action: .delete, syncId: sid, updatedAt: now, isTransfer: false)
+                }
+            case "Budget":
+                if let sid = (committed["syncId"] as? String) ?? (committed["id"] as? UUID)?.uuidString, !sid.isEmpty {
+                    appendItem(kind: .budget, action: .delete, syncId: sid, updatedAt: now, isTransfer: false)
+                }
+            case "MainBudget":
+                if let sid = (committed["syncId"] as? String), !sid.isEmpty {
+                    appendItem(kind: .mainBudget, action: .delete, syncId: sid, updatedAt: now, isTransfer: false)
+                }
+            case "Transaction":
+                let transferID = committed["transferID"] as? UUID
+                if let sid = transferID?.uuidString ?? (committed["syncId"] as? String) ?? (committed["id"] as? UUID)?.uuidString, !sid.isEmpty {
+                    appendItem(kind: .transaction, action: .delete, syncId: sid, updatedAt: now, isTransfer: transferID != nil)
+                }
+            case "TransactionAttachment":
+                if let tx = committed["transaction"] as? NSManagedObject, !tx.isDeleted {
+                    let transferID = tx.value(forKey: "transferID") as? UUID
+                    let sid = transferID?.uuidString ?? ensureSyncId(tx)
+                    tx.setValue(now, forKey: "updatedAt")
+                    attachmentChangedTxIds.insert(sid)
+                    appendItem(kind: .transaction, action: .upsert, syncId: sid, updatedAt: now, isTransfer: transferID != nil)
+                }
+            default:
+                break
+            }
+        }
+
+        return LocalSyncBatch(items: items, attachmentChangedTransactionSyncIds: Array(attachmentChangedTxIds))
     }
 
     /// Deletes a category. Its transactions and Quick Add templates either move first (to another

@@ -7,6 +7,24 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		437E14DA2BF583C869FC5B97 /* AttachmentStoragePaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5734E01CF6F8BF93DF31D869 /* AttachmentStoragePaths.swift */; };
+		37067A95ED8F396DC5B0C507 /* TransactionAttachment+Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6C44AC0DAD1D47EE2C1656 /* TransactionAttachment+Helpers.swift */; };
+		8647290824069FD94C0D0BDB /* AttachmentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE40340C126D823BDED5721E /* AttachmentStore.swift */; };
+		24F92A2B28D913F26F4ACE95 /* AttachmentStripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A2A49EA4834850C9EBD1CA6 /* AttachmentStripView.swift */; };
+		F365FDAAB9E26B21ACF6D1D6 /* AttachmentViewerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 720AC789A1332F6D364B3DD9 /* AttachmentViewerSheet.swift */; };
+		52DC78BEBECDFE4F153D1169 /* BeeCountStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FFA0F408E5A4CC8357E439 /* BeeCountStrings.swift */; };
+		DE3DA68248DCF3FB6DE87B85 /* KeychainTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 851614692E170AE66F8B12CA /* KeychainTokenStore.swift */; };
+		A531181F692EECC9210A3C22 /* BeeCountSyncConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4EAE2257AD37828B11CBC9 /* BeeCountSyncConfig.swift */; };
+		DCB0507C11EB45EC264CB2BD /* BeeCountDTOs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227A9D37D3659CEA4A26A818 /* BeeCountDTOs.swift */; };
+		52150FC9F32985047EB0CB21 /* BeeCountAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A8CE9CD004973D916258D13 /* BeeCountAPIClient.swift */; };
+		E4FCEE4FCC771FEB261E8E64 /* SyncOutboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE896CFDA9F698050773E47E /* SyncOutboxStore.swift */; };
+		CF520B27E182FF4D9CB25F59 /* EntityMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC00F4F07D9ACFF9D044301 /* EntityMapper.swift */; };
+		4E3B1D22C2F3A6FC400B064C /* BeeCountSyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081FD3B6F449E28F9CFC02D5 /* BeeCountSyncCoordinator.swift */; };
+		421C87DC9606923803811ADE /* SettingsBeeCountSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC20BF8DA0FC834625253BF /* SettingsBeeCountSyncView.swift */; };
+		0F9FFC36482D4B77576EF5AA /* BeeCountSync.strings in Resources */ = {isa = PBXBuildFile; fileRef = 309A25EEC69926AC84C312BC /* BeeCountSync.strings */; };
+		955122F610408A1D274C35E9 /* AttachmentStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCEBBD4AF7C532E6E6EF7F00 /* AttachmentStoreTests.swift */; };
+		B7F80874A8796183F5CE2454 /* BeeCountMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CB0F3E107D6C7E39C980F59 /* BeeCountMapperTests.swift */; };
+		2BA77C6B386576805D03951B /* BeeCountAPIClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2436181D38A7954FE1F85666 /* BeeCountAPIClientTests.swift */; };
 		47E69EBDA458EA10E57086BF /* ReceiptScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC547C962ACC6BC219AD3EE /* ReceiptScannerTests.swift */; };
 		CFF0014C803363EB836B4D39 /* ReceiptCameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00F5445C225F65E48A38A87 /* ReceiptCameraView.swift */; };
 		0979286F969DB26F49B29EEE /* ReceiptScanRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F812614BFBACA90AB87FEAAE /* ReceiptScanRow.swift */; };
@@ -393,6 +411,26 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F5B542BDEAD3B0F3C01C76A7 /* MainModel 9.xcdatamodel */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = wrapper.xcdatamodel; path = "MainModel 9.xcdatamodel"; sourceTree = "<group>"; };
+		5734E01CF6F8BF93DF31D869 /* AttachmentStoragePaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStoragePaths.swift; sourceTree = "<group>"; };
+		AD6C44AC0DAD1D47EE2C1656 /* TransactionAttachment+Helpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionAttachment+Helpers.swift; sourceTree = "<group>"; };
+		EE40340C126D823BDED5721E /* AttachmentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStore.swift; sourceTree = "<group>"; };
+		9A2A49EA4834850C9EBD1CA6 /* AttachmentStripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStripView.swift; sourceTree = "<group>"; };
+		720AC789A1332F6D364B3DD9 /* AttachmentViewerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentViewerSheet.swift; sourceTree = "<group>"; };
+		87FFA0F408E5A4CC8357E439 /* BeeCountStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountStrings.swift; sourceTree = "<group>"; };
+		851614692E170AE66F8B12CA /* KeychainTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainTokenStore.swift; sourceTree = "<group>"; };
+		CA4EAE2257AD37828B11CBC9 /* BeeCountSyncConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountSyncConfig.swift; sourceTree = "<group>"; };
+		227A9D37D3659CEA4A26A818 /* BeeCountDTOs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountDTOs.swift; sourceTree = "<group>"; };
+		3A8CE9CD004973D916258D13 /* BeeCountAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountAPIClient.swift; sourceTree = "<group>"; };
+		AE896CFDA9F698050773E47E /* SyncOutboxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncOutboxStore.swift; sourceTree = "<group>"; };
+		FFC00F4F07D9ACFF9D044301 /* EntityMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityMapper.swift; sourceTree = "<group>"; };
+		081FD3B6F449E28F9CFC02D5 /* BeeCountSyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountSyncCoordinator.swift; sourceTree = "<group>"; };
+		4BC20BF8DA0FC834625253BF /* SettingsBeeCountSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBeeCountSyncView.swift; sourceTree = "<group>"; };
+		B3C19841167A2AE53369EAB1 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Resources/en.lproj/BeeCountSync.strings; sourceTree = "<group>"; };
+		2D99D9F3AEB3C550528E20D1 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "Resources/zh-Hans.lproj/BeeCountSync.strings"; sourceTree = "<group>"; };
+		BCEBBD4AF7C532E6E6EF7F00 /* AttachmentStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentStoreTests.swift; sourceTree = "<group>"; };
+		1CB0F3E107D6C7E39C980F59 /* BeeCountMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountMapperTests.swift; sourceTree = "<group>"; };
+		2436181D38A7954FE1F85666 /* BeeCountAPIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeeCountAPIClientTests.swift; sourceTree = "<group>"; };
 		5DC547C962ACC6BC219AD3EE /* ReceiptScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptScannerTests.swift; sourceTree = "<group>"; };
 		A00F5445C225F65E48A38A87 /* ReceiptCameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptCameraView.swift; sourceTree = "<group>"; };
 		F812614BFBACA90AB87FEAAE /* ReceiptScanRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptScanRow.swift; sourceTree = "<group>"; };
@@ -958,6 +996,8 @@
 		5327D285287C697400F76ADF /* dime */ = {
 			isa = PBXGroup;
 			children = (
+				ACBB5E980F8B39DB780DD249 /* Attachments */,
+				78BC395B3D19F092A4C9D41C /* BeeCountSync */,
 				5327D2E8287C6DF700F76ADF /* dime.entitlements */,
 				5327D2E7287C6DC200F76ADF /* Info.plist */,
 				53756F622AC3C25E0065D0C2 /* sample.csv */,
@@ -1230,6 +1270,9 @@
 		B8DB26B861DD0B3E954ADC57 /* dimeTests */ = {
 			isa = PBXGroup;
 			children = (
+				BCEBBD4AF7C532E6E6EF7F00 /* AttachmentStoreTests.swift */,
+				1CB0F3E107D6C7E39C980F59 /* BeeCountMapperTests.swift */,
+				2436181D38A7954FE1F85666 /* BeeCountAPIClientTests.swift */,
 				64D591C139E5526C2F17E652 /* AccountsTests.swift */,
 				BE3D920CC4528BDE830475E4 /* GoalsTests.swift */,
 				726F48F68CFB577527C9FD9B /* StoreMigrationTests.swift */,
@@ -1291,6 +1334,35 @@
 				C77769173E01A388D2526957 /* WidgetInfo.plist */,
 			);
 			path = WatchExpense;
+			sourceTree = "<group>";
+		};
+		ACBB5E980F8B39DB780DD249 /* Attachments */ = {
+			isa = PBXGroup;
+			children = (
+				5734E01CF6F8BF93DF31D869 /* AttachmentStoragePaths.swift */,
+				AD6C44AC0DAD1D47EE2C1656 /* TransactionAttachment+Helpers.swift */,
+				EE40340C126D823BDED5721E /* AttachmentStore.swift */,
+				9A2A49EA4834850C9EBD1CA6 /* AttachmentStripView.swift */,
+				720AC789A1332F6D364B3DD9 /* AttachmentViewerSheet.swift */,
+			);
+			path = Attachments;
+			sourceTree = "<group>";
+		};
+		78BC395B3D19F092A4C9D41C /* BeeCountSync */ = {
+			isa = PBXGroup;
+			children = (
+				87FFA0F408E5A4CC8357E439 /* BeeCountStrings.swift */,
+				851614692E170AE66F8B12CA /* KeychainTokenStore.swift */,
+				CA4EAE2257AD37828B11CBC9 /* BeeCountSyncConfig.swift */,
+				227A9D37D3659CEA4A26A818 /* BeeCountDTOs.swift */,
+				3A8CE9CD004973D916258D13 /* BeeCountAPIClient.swift */,
+				AE896CFDA9F698050773E47E /* SyncOutboxStore.swift */,
+				FFC00F4F07D9ACFF9D044301 /* EntityMapper.swift */,
+				081FD3B6F449E28F9CFC02D5 /* BeeCountSyncCoordinator.swift */,
+				4BC20BF8DA0FC834625253BF /* SettingsBeeCountSyncView.swift */,
+				309A25EEC69926AC84C312BC /* BeeCountSync.strings */,
+			);
+			path = BeeCountSync;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1590,6 +1662,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0F9FFC36482D4B77576EF5AA /* BeeCountSync.strings in Resources */,
 				E6BEA10C2D26000100A1B2C1 /* PrivacyInfo.xcprivacy in Resources */,
 				5327D28E287C697C00F76ADF /* Preview Assets.xcassets in Resources */,
 				D63B204A2D8728C300CAFB20 /* Localizable.strings in Resources */,
@@ -1781,6 +1854,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				955122F610408A1D274C35E9 /* AttachmentStoreTests.swift in Sources */,
+				B7F80874A8796183F5CE2454 /* BeeCountMapperTests.swift in Sources */,
+				2BA77C6B386576805D03951B /* BeeCountAPIClientTests.swift in Sources */,
 				0282B1BC151D564BA7E0C016 /* AutoCategorizerTests.swift in Sources */,
 				3094E98A62064ABFAE608383 /* StartupIntroQueueTests.swift in Sources */,
 				03EA8D1FF5F5811FBC455733 /* WatchTests.swift in Sources */,
@@ -1851,6 +1927,20 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				437E14DA2BF583C869FC5B97 /* AttachmentStoragePaths.swift in Sources */,
+				37067A95ED8F396DC5B0C507 /* TransactionAttachment+Helpers.swift in Sources */,
+				8647290824069FD94C0D0BDB /* AttachmentStore.swift in Sources */,
+				24F92A2B28D913F26F4ACE95 /* AttachmentStripView.swift in Sources */,
+				F365FDAAB9E26B21ACF6D1D6 /* AttachmentViewerSheet.swift in Sources */,
+				52DC78BEBECDFE4F153D1169 /* BeeCountStrings.swift in Sources */,
+				DE3DA68248DCF3FB6DE87B85 /* KeychainTokenStore.swift in Sources */,
+				A531181F692EECC9210A3C22 /* BeeCountSyncConfig.swift in Sources */,
+				DCB0507C11EB45EC264CB2BD /* BeeCountDTOs.swift in Sources */,
+				52150FC9F32985047EB0CB21 /* BeeCountAPIClient.swift in Sources */,
+				E4FCEE4FCC771FEB261E8E64 /* SyncOutboxStore.swift in Sources */,
+				CF520B27E182FF4D9CB25F59 /* EntityMapper.swift in Sources */,
+				4E3B1D22C2F3A6FC400B064C /* BeeCountSyncCoordinator.swift in Sources */,
+				421C87DC9606923803811ADE /* SettingsBeeCountSyncView.swift in Sources */,
 				FE601A583AA09DF87A1AB05E /* AutoCategoryQueue.swift in Sources */,
 				7563F4F2D3E6E6F64F82694D /* AutoCategoryGlimmer.swift in Sources */,
 				0979286F969DB26F49B29EEE /* ReceiptScanRow.swift in Sources */,
@@ -2317,6 +2407,15 @@
 				A310C00000000000000000F2 /* sv */,
 			);
 			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		309A25EEC69926AC84C312BC /* BeeCountSync.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B3C19841167A2AE53369EAB1 /* en */,
+				2D99D9F3AEB3C550528E20D1 /* zh-Hans */,
+			);
+			name = BeeCountSync.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -3100,13 +3199,14 @@
 				490ECA28C2F358F1275FEA4E /* MainModel 6.xcdatamodel */,
 				A7F3C2E19B4D5E6F70812345 /* MainModel 7.xcdatamodel */,
 				B8E4D3F2AC5E6F7081923456 /* MainModel 8.xcdatamodel */,
+				F5B542BDEAD3B0F3C01C76A7 /* MainModel 9.xcdatamodel */,
 				53BC2A402A8B21920019E4A8 /* MainModel 2.xcdatamodel */,
 				53BC2A412A8B21920019E4A8 /* MainModel.xcdatamodel */,
 				55E30C4DCFF029D0E8F8975B /* MainModel 3.xcdatamodel */,
 				D7C0E1A12F2C000100A1B2C3 /* MainModel 4.xcdatamodel */,
 				D7E9F3B12F31000100A1B2C3 /* MainModel 5.xcdatamodel */,
 			);
-			currentVersion = B8E4D3F2AC5E6F7081923456 /* MainModel 8.xcdatamodel */;
+			currentVersion = F5B542BDEAD3B0F3C01C76A7 /* MainModel 9.xcdatamodel */;
 			path = MainModel.xcdatamodeld;
 			sourceTree = "<group>";
 			versionGroupType = wrapper.xcdatamodel;

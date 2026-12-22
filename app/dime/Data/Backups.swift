@@ -89,6 +89,21 @@ private struct CategoryRecord: Codable {
     var dateCreated: Date?
 }
 
+private struct AttachmentBackupRecord: Codable {
+    var id: UUID?
+    var cloudFileId: String?
+    var localFilename: String?
+    var thumbnailFilename: String?
+    var originalName: String?
+    var sha256: String?
+    var mimeType: String?
+    var byteSize: Int64
+    var width: Int32
+    var height: Int32
+    var sortOrder: Int16
+    var uploadState: Int16?
+}
+
 private struct TransactionRecord: Codable {
     var id: UUID?
     var note: String?
@@ -107,6 +122,8 @@ private struct TransactionRecord: Codable {
     var transferID: UUID?
     /// The payment a debt's interest was logged with.
     var splitID: UUID?
+    /// Optional image attachment metadata (added in MainModel 9; omitted in older v3 backups).
+    var attachments: [AttachmentBackupRecord]?
 
     // Matches transactions from versions that didn't assign ids. Leaves out the currency so backups
     // written before it existed still match.
@@ -233,7 +250,23 @@ struct BackupStore {
                 CategoryRecord(ref: Self.reference(for: $0), id: $0.id, name: $0.name, emoji: $0.emoji, colour: $0.colour, income: $0.income, order: $0.order, dateCreated: $0.dateCreated)
             },
             transactions: transactions.map {
-                TransactionRecord(id: $0.id, note: $0.note, amount: $0.amount, date: $0.date, day: $0.day, month: $0.month, income: $0.income, onceRecurring: $0.onceRecurring, recurringType: $0.recurringType, recurringCoefficient: $0.recurringCoefficient, categoryRef: $0.category.map(Self.reference(for:)), currencyCode: $0.currencyCode, accountRef: $0.account?.key, transferID: $0.transferID, splitID: $0.splitID)
+                let attachmentRecords = $0.orderedAttachments.map { att in
+                    AttachmentBackupRecord(
+                        id: att.id,
+                        cloudFileId: att.cloudFileId,
+                        localFilename: att.localFilename,
+                        thumbnailFilename: att.thumbnailFilename,
+                        originalName: att.originalName,
+                        sha256: att.sha256,
+                        mimeType: att.mimeType,
+                        byteSize: att.byteSize,
+                        width: att.width,
+                        height: att.height,
+                        sortOrder: att.sortOrder,
+                        uploadState: att.uploadState
+                    )
+                }
+                return TransactionRecord(id: $0.id, note: $0.note, amount: $0.amount, date: $0.date, day: $0.day, month: $0.month, income: $0.income, onceRecurring: $0.onceRecurring, recurringType: $0.recurringType, recurringCoefficient: $0.recurringCoefficient, categoryRef: $0.category.map(Self.reference(for:)), currencyCode: $0.currencyCode, accountRef: $0.account?.key, transferID: $0.transferID, splitID: $0.splitID, attachments: attachmentRecords.isEmpty ? nil : attachmentRecords)
             },
             budgets: budgets.map {
                 BudgetRecord(id: $0.id, amount: $0.amount, dateCreated: $0.dateCreated, green: $0.green, startDate: $0.startDate, type: $0.type, categoryRef: $0.category.map(Self.reference(for:)), rolloverEnabled: $0.rolloverEnabled, rolloverAnchor: $0.rolloverAnchor, rolloverBalance: $0.rolloverBalance, accountScope: $0.accountScope)
@@ -420,6 +453,27 @@ struct BackupStore {
             transaction.account = record.accountRef.flatMap { accountsByRef[$0] }
             transaction.transferID = record.transferID
             transaction.splitID = record.splitID
+            if let attachmentRecords = record.attachments, !attachmentRecords.isEmpty {
+                for (index, attRec) in attachmentRecords.enumerated() {
+                    let attachment = TransactionAttachment(context: context)
+                    attachment.id = attRec.id ?? UUID()
+                    attachment.cloudFileId = attRec.cloudFileId
+                    attachment.localFilename = attRec.localFilename
+                    attachment.thumbnailFilename = attRec.thumbnailFilename
+                    attachment.originalName = attRec.originalName
+                    attachment.sha256 = attRec.sha256
+                    attachment.mimeType = attRec.mimeType ?? "image/jpeg"
+                    attachment.byteSize = attRec.byteSize
+                    attachment.width = attRec.width
+                    attachment.height = attRec.height
+                    attachment.sortOrder = attRec.sortOrder
+                    attachment.uploadState = attRec.uploadState ?? (attRec.cloudFileId != nil ? AttachmentUploadState.cloudOnly.rawValue : AttachmentUploadState.pendingUpload.rawValue)
+                    attachment.createdAt = record.date ?? Date.now
+                    attachment.transaction = transaction
+                    _ = index
+                }
+                transaction.refreshAttachmentCount()
+            }
             result.transactions += 1
         }
 

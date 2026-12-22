@@ -50,6 +50,12 @@ final class ReceiptScanner: ObservableObject {
 
     /// The Feature Lab switch.
     static let enabledKey = "scanReceipts"
+    static let autoAttachKey = "beeCountAutoAttachScannedReceipts"
+
+    static func shouldAutoAttachReceipt(defaults: UserDefaults?) -> Bool {
+        let store = defaults ?? AppStorageDefaults.shared
+        return store.object(forKey: autoAttachKey) as? Bool ?? true
+    }
 
     enum Failure: Equatable {
         /// The photo has no receipt on it, or none with a total that can be found in its text.
@@ -296,6 +302,7 @@ final class ReceiptScanner: ObservableObject {
         let now = Date.now
         var logged: [Transaction] = []
 
+        let capturedPhoto = photos[id]
         photos[id] = nil
         runs[id] = nil
 
@@ -321,6 +328,45 @@ final class ReceiptScanner: ObservableObject {
 
             jobs.removeAll { $0.id == id }
             revealing.formUnion(logged.map(\.objectID))
+        }
+
+        // Save the scanned receipt photo as a deduplicated attachment on each transaction logged from it.
+        if let capturedPhoto, !logged.isEmpty, Self.shouldAutoAttachReceipt(defaults: defaults) {
+            let objectIDs = logged.map(\.objectID)
+            Task {
+                guard let asset = try? await AttachmentStore.shared.importImage(capturedPhoto) else {
+                    return
+                }
+                await MainActor.run {
+                    let moc = dataController.container.viewContext
+                    var attachedAny = false
+                    for objectID in objectIDs {
+                        guard let tx = try? moc.existingObject(with: objectID) as? Transaction, !tx.isGone else {
+                            continue
+                        }
+                        let attachment = TransactionAttachment(context: moc)
+                        attachment.id = UUID()
+                        attachment.localFilename = asset.localFilename
+                        attachment.thumbnailFilename = asset.thumbnailFilename
+                        attachment.originalName = "receipt_\(asset.sha256.prefix(8)).jpg"
+                        attachment.sha256 = asset.sha256
+                        attachment.mimeType = asset.mimeType
+                        attachment.byteSize = asset.byteSize
+                        attachment.width = asset.width
+                        attachment.height = asset.height
+                        attachment.sortOrder = Int16(tx.orderedAttachments.count)
+                        attachment.uploadState = AttachmentUploadState.pendingUpload.rawValue
+                        attachment.createdAt = Date.now
+                        attachment.transaction = tx
+                        tx.refreshAttachmentCount()
+                        tx.updatedAt = Date.now
+                        attachedAny = true
+                    }
+                    if attachedAny {
+                        dataController.save()
+                    }
+                }
+            }
         }
 
         if drafts.contains(where: { $0.currencyCode != nil }) {

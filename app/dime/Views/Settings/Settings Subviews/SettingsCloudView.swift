@@ -11,6 +11,7 @@ import SwiftUI
 struct SettingsCloudView: View {
   @Environment(\.presentationMode) var presentationMode: Binding<PresentationMode>
   @ObservedObject var dataController = DataController.shared
+  @ObservedObject private var beeCountSync = BeeCountSyncCoordinator.shared
   @AppStorage(DataController.iCloudSyncEnabledKey, store: UserDefaults(suiteName: "group.com.rafaelsoh.dime"))
   private var iCloudStorage: Bool = true
   @Namespace var animation
@@ -30,11 +31,19 @@ struct SettingsCloudView: View {
 
       SettingsSectionFooter("Close and reload app for change to take effect.")
         .onChange(of: iCloudStorage) { enabled in
+          if enabled && beeCountSync.isEnabled {
+            beeCountSync.disableForICloud()
+          }
           DataIntegrityLog.breadcrumb(
             "iCloud sync preference changed",
             flags: ["enabled": enabled]
           )
         }
+
+      if beeCountSync.isEnabled {
+        SettingsSectionFooter(verbatim: bcString("sync.icloud.paused"))
+          .padding(.top, 4)
+      }
 
       // Also while sync is paused because iCloud has no account: the status then says to sign in.
       if iCloudStorage && dataController.syncStatus.isEnabled {

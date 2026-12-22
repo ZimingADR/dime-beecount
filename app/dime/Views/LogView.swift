@@ -1829,11 +1829,27 @@ struct SingleTransactionView: View {
                         .foregroundColor(future ? Color.SubtitleText : Color.PrimaryText)
                         .lineLimit(1)
 
-                    Text(getSubtitle())
-                        .font(.app(.subheadline, weight: .medium))
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .foregroundColor(future ? Color.EvenLighterText : Color.SubtitleText)
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(getSubtitle())
+                            .font(.app(.subheadline, weight: .medium))
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                            .foregroundColor(future ? Color.EvenLighterText : Color.SubtitleText)
+                            .lineLimit(1)
+
+                        if transaction.attachmentCount > 0 {
+                            HStack(spacing: 2) {
+                                Image(systemName: "paperclip")
+                                    .font(.system(size: 11, weight: .medium))
+                                if transaction.attachmentCount > 1 {
+                                    Text("\(transaction.attachmentCount)")
+                                        .font(.app(.caption2, weight: .semibold))
+                                        .monospacedDigit()
+                                }
+                            }
+                            .foregroundColor(future ? Color.EvenLighterText : Color.SubtitleText)
+                            .accessibilityLabel(Text(bcFormat("attachment.count", Int(transaction.attachmentCount))))
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 

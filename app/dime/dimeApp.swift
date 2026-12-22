@@ -80,6 +80,9 @@ struct dimeApp: App {
         // Categorises transactions queued by Shortcuts, widgets and recurring transactions.
         AutoCategorizer.shared.start()
 
+        // Optional self-hosted sync & attachment download hooks.
+        BeeCountSyncCoordinator.shared.start()
+
         // The New Expense control (Control Center, Lock Screen, Action Button) runs
         // OpenNewExpenseIntent in the app; route it through the same dimeapp://newExpense
         // link the widgets use, so app lock and the add sheet behave the same way.
@@ -94,6 +97,7 @@ struct dimeApp: App {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             DataController.shared.retryLoadingStoreIfItFailed(trigger: "foreground")
+            BeeCountSyncCoordinator.shared.handleForeground()
         }
     }
 }

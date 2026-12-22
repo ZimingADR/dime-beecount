@@ -79,6 +79,11 @@ struct SettingsView: View {
   @AppStorage(DataController.iCloudSyncEnabledKey, store: UserDefaults(suiteName: "group.com.rafaelsoh.dime"))
   var iCloudSync: Bool = true
   @ObservedObject private var syncStatus = DataController.shared.syncStatus
+  @ObservedObject private var beeCountSync = BeeCountSyncCoordinator.shared
+
+  var selfHostedSyncString: String {
+    beeCountSync.isEnabled ? beeCountSync.status.displayText : bcString("sync.status.off")
+  }
 
   var iCloudString: String {
     if !iCloudSync {
@@ -457,6 +462,12 @@ struct SettingsView: View {
                 SettingsRowView(
                   systemImage: "icloud.fill", title: "iCloud Sync", colour: 111,
                   optionalText: iCloudString)
+              }
+
+              pageLink(.beeCountSync) {
+                SettingsRowView(
+                  systemImage: "server.rack", title: bcString("sync.title"), colour: 109,
+                  optionalText: selfHostedSyncString)
               }
 
               pageLink(.backups) {
@@ -940,7 +951,7 @@ struct SettingsCategoryView: View {
 enum SettingsPage: String, Hashable {
   case notifications, currency, exchangeRates, numberEntry, authentication, timeFrames
   case theme, font, appIcon, upcoming
-  case categories, accounts, quickAdd, cloud, backups, erase
+  case categories, accounts, quickAdd, cloud, beeCountSync, backups, erase
   case haptics, featureLab
 
   @ViewBuilder
@@ -960,6 +971,7 @@ enum SettingsPage: String, Hashable {
     case .accounts: SettingsAccountsView()
     case .quickAdd: SettingsQuickAddView()
     case .cloud: SettingsCloudView()
+    case .beeCountSync: SettingsBeeCountSyncView()
     case .backups: SettingsBackupsView()
     case .erase: SettingsEraseView()
     case .haptics: SettingsHapticsView()

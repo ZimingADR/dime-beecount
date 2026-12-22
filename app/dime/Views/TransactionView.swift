@@ -95,6 +95,12 @@ struct TransactionView: View {
     @Environment(\.colorScheme) var colorScheme
 
     @State private var note = ""
+    @State private var draftAttachments: [DraftAttachment] = []
+    @State private var initialAttachmentSignatures: [String] = []
+    @State private var showAttachmentLibrary = false
+    @State private var showAttachmentCamera = false
+    @State private var viewingAttachmentIndex: Int?
+    @State private var isImportingAttachments = false
     @State var category: Category?
     /// The category the page opened with, so saving only changes it when the user did.
     @State private var openedCategory: Category?
@@ -524,6 +530,32 @@ struct TransactionView: View {
                             }
 
                             NoteView(note: $note, focused: $textFieldFocused)
+
+                            if !isTemplate {
+                                if draftAttachments.isEmpty {
+                                    HStack(spacing: 8) {
+                                        AttachmentPickerButton(
+                                            attachments: $draftAttachments,
+                                            onPickCamera: { showAttachmentCamera = true },
+                                            onPickLibrary: { showAttachmentLibrary = true }
+                                        )
+                                        if isImportingAttachments {
+                                            ProgressView().scaleEffect(0.75)
+                                        }
+                                    }
+                                    .padding(.top, 2)
+                                } else {
+                                    AttachmentStripView(
+                                        attachments: $draftAttachments,
+                                        onTap: { index in
+                                            viewingAttachmentIndex = index
+                                        },
+                                        onAddCamera: { showAttachmentCamera = true },
+                                        onAddLibrary: { showAttachmentLibrary = true }
+                                    )
+                                    .padding(.top, 2)
+                                }
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -790,6 +822,89 @@ struct TransactionView: View {
                 swipingOffset = capsuleWidth
             }
         }
+        .sheet(isPresented: $showAttachmentLibrary) {
+            AttachmentLibraryPicker(
+                selectionLimit: max(1, AttachmentStore.maxAttachmentsPerTransaction - draftAttachments.count),
+                onPicked: importPickedImages
+            )
+        }
+        .fullScreenCover(isPresented: $showAttachmentCamera) {
+            AttachmentCameraPicker { image in
+                importPickedImages([image])
+            }
+            .ignoresSafeArea()
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { viewingAttachmentIndex != nil },
+            set: { if !$0 { viewingAttachmentIndex = nil } }
+        )) {
+            AttachmentViewerSheet(
+                attachments: $draftAttachments,
+                currentIndex: viewingAttachmentIndex ?? 0
+            )
+        }
+    }
+
+    private var attachmentsChanged: Bool {
+        draftAttachments.map(\.signature) != initialAttachmentSignatures
+    }
+
+    private func importPickedImages(_ images: [UIImage]) {
+        let remaining = max(0, AttachmentStore.maxAttachmentsPerTransaction - draftAttachments.count)
+        let batch = Array(images.prefix(remaining))
+        guard !batch.isEmpty else { return }
+        isImportingAttachments = true
+        Task {
+            var added: [DraftAttachment] = []
+            for image in batch {
+                if let asset = try? await AttachmentStore.shared.importImage(image) {
+                    added.append(DraftAttachment(from: asset))
+                }
+            }
+            await MainActor.run {
+                isImportingAttachments = false
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    draftAttachments.append(contentsOf: added)
+                }
+            }
+        }
+    }
+
+    private func commitAttachments(to transaction: Transaction, in context: NSManagedObjectContext) {
+        let owner = transaction.attachmentOwnerLeg
+        let existing = owner.orderedAttachments
+        let existingById = Dictionary(existing.map { ($0.resolvedId, $0) }, uniquingKeysWith: { first, _ in first })
+        let keptIds = Set(draftAttachments.map(\.id))
+
+        for att in existing where !keptIds.contains(att.resolvedId) {
+            context.delete(att)
+        }
+
+        for (index, draft) in draftAttachments.enumerated() {
+            let record = existingById[draft.id] ?? TransactionAttachment(context: context)
+            record.id = draft.id
+            record.cloudFileId = draft.cloudFileId
+            record.localFilename = draft.localFilename
+            record.thumbnailFilename = draft.thumbnailFilename
+            record.originalName = draft.originalName
+            record.sha256 = draft.sha256
+            record.mimeType = draft.mimeType
+            record.byteSize = draft.byteSize
+            record.width = draft.width
+            record.height = draft.height
+            record.sortOrder = Int16(index)
+            record.uploadState = draft.uploadState.rawValue
+            if record.createdAt == nil {
+                record.createdAt = draft.createdAt
+            }
+            record.transaction = owner
+        }
+
+        owner.refreshAttachmentCount()
+        if owner !== transaction {
+            transaction.refreshAttachmentCount()
+        }
+        owner.updatedAt = Date.now
     }
 
     #if DEBUG
@@ -858,9 +973,10 @@ struct TransactionView: View {
                 || repeatType != Int(transaction.recurringType)
                 || repeatCoefficient != Int(transaction.recurringCoefficient)
                 || filingChanged(from: transaction)
+                || attachmentsChanged
                 || !CurrencyPreferences.isSameCurrency(transaction.currencyCode, as: transactionCurrency, mainCurrency: currency)
         } else {
-            return price > 0 || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return price > 0 || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draftAttachments.isEmpty
         }
     }
 
@@ -1329,7 +1445,12 @@ struct TransactionView: View {
                 }
 
                 withAnimation(.easeInOut(duration: 0.5)) {
-                    _ = dataController.saveTransfer(editing: edited, from: from, to: destination, amount: amount, currencyCode: chosenCurrency, date: transferDate, note: transferNote, repeatType: transferRepeatType, repeatCoefficient: transferRepeatCoefficient)
+                    let legs = dataController.saveTransfer(editing: edited, from: from, to: destination, amount: amount, currencyCode: chosenCurrency, date: transferDate, note: transferNote, repeatType: transferRepeatType, repeatCoefficient: transferRepeatCoefficient)
+                    if attachmentsChanged || !draftAttachments.isEmpty {
+                        commitAttachments(to: legs.outgoing, in: moc)
+                        dataController.save()
+                        AttachmentStore.shared.scheduleCleanup(in: dataController.container)
+                    }
                 }
             }
 
@@ -1411,7 +1532,14 @@ struct TransactionView: View {
                         editedTransaction.recurringCoefficient = Int16(repeatCoefficient)
                     }
 
+                    if attachmentsChanged {
+                        commitAttachments(to: editedTransaction, in: moc)
+                    }
+
                     dataController.save()
+                    if attachmentsChanged {
+                        AttachmentStore.shared.scheduleCleanup(in: dataController.container)
+                    }
 
                     if !CurrencyPreferences.isSameCurrency(chosenCurrency, as: nil, mainCurrency: currency) {
                         dataController.refreshExchangeRates()
@@ -1468,6 +1596,10 @@ struct TransactionView: View {
             transaction.recurringType = Int16(repeatType)
             transaction.recurringCoefficient = Int16(repeatCoefficient)
             dataController.updateRecurringTransaction(transaction: transaction) { occurrences.append($0) }
+        }
+
+        if !draftAttachments.isEmpty {
+            commitAttachments(to: transaction, in: moc)
         }
 
         dataController.save()
@@ -1542,6 +1674,9 @@ struct TransactionView: View {
             }
 
             _date = State(initialValue: transaction.date ?? Date.now)
+            let loadedAttachments = transaction.attachmentOwnerLeg.orderedAttachments.map { DraftAttachment(from: $0) }
+            _draftAttachments = State(initialValue: loadedAttachments)
+            _initialAttachmentSignatures = State(initialValue: loadedAttachments.map(\.signature))
         } else {
             _account = State(initialValue: AccountPreferences.lastUsed(among: DataController.shared.accounts()))
         }
